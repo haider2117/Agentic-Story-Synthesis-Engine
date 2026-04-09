@@ -1,0 +1,38 @@
+[
+  {
+    "name": "Detective James",
+    "age": "40s",
+    "personality_traits": [
+      "determined",
+      "resourceful",
+      "intuitive"
+    ],
+    "appearance": "A ruggedly handsome man with a strong jawline, piercing brown eyes, and short, dark hair. He wears a long, black trench coat with a wide-brimmed hat, and has a sharp, inquisitive gaze.",
+    "role": "protagonist",
+    "reference_style": "cinematic, realistic"
+  },
+  {
+    "name": "Witness",
+    "age": "30s",
+    "personality_traits": [
+      "nervous",
+      "vulnerable",
+      "confused"
+    ],
+    "appearance": "A frail, anxious-looking woman with long, curly brown hair and a pale complexion. She has a hesitant demeanor and avoids eye contact, often looking down or away from the conversation.",
+    "role": "supporting",
+    "reference_style": "cinematic, realistic"
+  },
+  {
+    "name": "Dr. Lee",
+    "age": "50s",
+    "personality_traits": [
+      "intelligent",
+      "nervous",
+      "defensive"
+    ],
+    "appearance": "A slender, bespectacled man with short, gray hair and a kind face. He wears a white lab coat with a pair of reading glasses perched on the end of his nose, and has a slightly disheveled appearance, as if he's been working tirelessly in his laboratory.",
+    "role": "supporting",
+    "reference_style": "cinematic, realistic"
+  }
+]

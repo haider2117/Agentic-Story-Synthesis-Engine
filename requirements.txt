@@ -1,0 +1,8 @@
+langgraph
+langchain-groq
+langchain-core
+langchain
+chromadb
+python-dotenv
+requests
+Pillow

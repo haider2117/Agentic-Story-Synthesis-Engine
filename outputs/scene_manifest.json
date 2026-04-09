@@ -1,0 +1,78 @@
+{
+  "title": "The Memory Thief",
+  "genre": "Science Fiction Noir",
+  "scenes": [
+    {
+      "scene_id": 1,
+      "location": "Rainy Neon Street",
+      "time_of_day": "Night",
+      "characters": [
+        "Detective James",
+        "Witness"
+      ],
+      "action_description": "Detective James questions a witness about the disappearing memories",
+      "dialogue": [
+        {
+          "speaker": "Detective James",
+          "line": "Can you describe what happened when your memories started disappearing?",
+          "visual_cue": "Detective James leans in, eyes locked on the witness"
+        },
+        {
+          "speaker": "Witness",
+          "line": "It started with small things, like where I put my keys. Then it was entire conversations, and now I barely remember my own name.",
+          "visual_cue": "Witness looks down, shaking head"
+        }
+      ],
+      "mood": "Mysterious",
+      "visual_context": "Wide establishing shot of Rainy Neon Street with a mysterious tone."
+    },
+    {
+      "scene_id": 2,
+      "location": "Abandoned Laboratory",
+      "time_of_day": "Late Night",
+      "characters": [
+        "Detective James",
+        "Dr. Lee"
+      ],
+      "action_description": "Detective James discovers a hidden laboratory and confronts Dr. Lee about the memory disappearances",
+      "dialogue": [
+        {
+          "speaker": "Detective James",
+          "line": "What are you hiding, Dr. Lee? The evidence points to your laboratory as the source of the memory disappearances.",
+          "visual_cue": "Detective James shines a flashlight on Dr. Lee, who steps back, eyes widening"
+        },
+        {
+          "speaker": "Dr. Lee",
+          "line": "I'm trying to help people, Detective. I've discovered a way to erase painful memories, but it's gotten out of control.",
+          "visual_cue": "Dr. Lee looks around nervously, glancing at the equipment"
+        }
+      ],
+      "mood": "Ominous",
+      "visual_context": "Wide establishing shot of Abandoned Laboratory with a ominous tone."
+    },
+    {
+      "scene_id": 3,
+      "location": "Neon City Streets",
+      "time_of_day": "Dawn",
+      "characters": [
+        "Detective James",
+        "Dr. Lee"
+      ],
+      "action_description": "Detective James and Dr. Lee navigate the city streets, searching for a solution to the memory crisis",
+      "dialogue": [
+        {
+          "speaker": "Detective James",
+          "line": "We need to find a way to reverse the effects before it's too late. The entire city is losing its memories.",
+          "visual_cue": "Detective James and Dr. Lee walk quickly, looking around at the chaotic streets"
+        },
+        {
+          "speaker": "Dr. Lee",
+          "line": "I think I can create a device to restore memories, but we need to gather the necessary components.",
+          "visual_cue": "Dr. Lee looks at a small notebook, flipping through pages"
+        }
+      ],
+      "mood": "Urgent",
+      "visual_context": "Wide establishing shot of Neon City Streets with a urgent tone."
+    }
+  ]
+}
