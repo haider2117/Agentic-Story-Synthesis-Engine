@@ -1,11 +1,11 @@
-# The Writer's Room 
+# The Writer's Room
 
 A multi-agent autonomous story and image generation system built with:
 
 - Groq LLM via LangChain
 - LangGraph StateGraph orchestration
 - ChromaDB persistent memory
-- Stable Diffusion via Automatic1111 REST API
+- Character images via [Runway Gen-4 Image API](https://docs.dev.runwayml.com/) (cloud; no local GPU)
 - Python 3.10+
 
 ## What This Project Does
@@ -42,30 +42,35 @@ The pipeline uses a typed shared state defined in state.py:
 ### Agents
 
 1. Scriptwriter Agent (agents/scriptwriter.py)
+
 - Role: interpret prompt, decompose beats, generate scenes, attach visual context
 - Uses MCP-discovered tools only
 - Commits generated script to memory
 
-2. Validator Agent (agents/validator.py)
+1. Validator Agent (agents/validator.py)
+
 - Role: validate manual input structure
 - Returns failure errors and correction suggestions
 - Converts valid manual input into canonical script JSON
 
-3. HITL Agent (agents/hitl.py)
+1. HITL Agent (agents/hitl.py)
+
 - Role: human approval gate
 - Prints script summary
 - Pauses execution with input prompts
 - On rejection, captures revised prompt and loops back
 
-4. Character Designer Agent (agents/character_designer.py)
+1. Character Designer Agent (agents/character_designer.py)
+
 - Role: extract character profiles and preserve consistency
 - Uses memory query + merge for identity reconciliation
 - Normalizes scene character naming to canonical identities
 
-5. Image Synthesizer Agent (agents/image_synthesizer.py)
+1. Image Synthesizer Agent (agents/image_synthesizer.py)
+
 - Role: create character images
-- Calls Stable Diffusion via MCP-discovered image tool
-- Falls back to readable placeholder images if SD is unavailable
+- Calls Runway text-to-image via MCP-discovered image tool
+- Falls back to readable placeholder images if the Runway API is unavailable or misconfigured
 
 ### MCP Registry
 
@@ -107,6 +112,7 @@ Routing highlights:
 ## Project Structure
 
 writers_room/
+
 - main.py
 - state.py
 - graph.py
@@ -125,19 +131,19 @@ writers_room/
 
 Use this as your working directory:
 
-C:\Users\Haider\Desktop\Agentic A3\writers_room
+C:\Users. ... \writers_room
 
 ## 2) Create and activate virtual environment
 
 PowerShell:
 
 py -3 -m venv .venv
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1
 
 If script execution is blocked:
 
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.\.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1
 
 ## 3) Install dependencies
 
@@ -152,7 +158,8 @@ Copy-Item .env.example .env
 - GROQ_API_KEY=your_real_key
 - GROQ_MODEL=llama-3.3-70b-versatile
 - CHROMA_PERSIST_DIR=./chroma_db
-- SD_API_URL=http://127.0.0.1:7860
+- RUNWAYML_API_SECRET=from [Runway developer portal](https://dev.runwayml.com/) (required for real character images)
+- Optional: RUNWAY_IMAGE_MODEL (default `gen4_image`), RUNWAY_IMAGE_RATIO (default `1024:1024`; must be a ratio string accepted by the Runway API for your model)
 
 ## 5) Run application
 
@@ -160,8 +167,8 @@ python main.py
 
 ## Runtime Notes
 
-- Preflight checks display Groq readiness and SD API availability.
-- If SD is offline, placeholder images are generated so the pipeline does not break.
+- Preflight checks display Groq readiness and whether `RUNWAYML_API_SECRET` is set.
+- If Runway is misconfigured or the request fails, placeholder images are generated so the pipeline does not break.
 - If Groq fails, fallback behavior is logged explicitly.
 
 ## End-to-End Test Plan
@@ -174,6 +181,7 @@ python main.py
 4. Approve with yes
 
 Expected:
+
 - Scriptwriter, HITL, Character Designer, Image Synthesizer all run
 - Status is complete
 - outputs/scene_manifest.json updated
@@ -187,6 +195,7 @@ Expected:
 3. Enter: hello world
 
 Expected:
+
 - Validator rejects
 - Status is rejected
 - Validation errors shown in summary
@@ -201,6 +210,7 @@ Expected:
 6. Approve with yes
 
 Expected:
+
 - Flow loops back to scriptwriter after no
 - New script summary appears
 - Final completion succeeds

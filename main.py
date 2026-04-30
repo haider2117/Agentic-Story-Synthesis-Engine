@@ -3,7 +3,6 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-import requests
 from dotenv import load_dotenv
 
 from graph import app
@@ -38,18 +37,14 @@ def _preflight_checks() -> None:
     groq_ready = bool(groq_key and groq_key != "your_groq_api_key_here")
     print(f"[preflight] GROQ_API_KEY configured: {'yes' if groq_ready else 'no'}")
 
-    sd_api_url = os.getenv("SD_API_URL", "http://127.0.0.1:7860").rstrip("/")
-    try:
-        response = requests.get(f"{sd_api_url}/sdapi/v1/options", timeout=5)
-        if response.ok:
-            print(f"[preflight] Stable Diffusion API reachable at {sd_api_url}")
-        else:
-            print(
-                f"[preflight] Stable Diffusion API reachable but returned status {response.status_code}. "
-                "Placeholder images may be used."
-            )
-    except Exception:
-        print(f"[preflight] Stable Diffusion API not reachable at {sd_api_url}. Placeholder images will be used.")
+    hf_token = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN") or "").strip()
+    if hf_token:
+        print("[preflight] HF_TOKEN is set (Hugging Face image generation).")
+    else:
+        print(
+            "[preflight] HF_TOKEN missing. "
+            "Placeholder images will be used for characters."
+        )
 
 
 def main() -> None:

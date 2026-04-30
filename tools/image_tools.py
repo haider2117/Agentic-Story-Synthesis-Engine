@@ -1,15 +1,29 @@
 from __future__ import annotations
 
-import base64
 import os
 import re
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import requests
+from huggingface_hub import InferenceClient
 from PIL import Image, ImageDraw, ImageStat
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+
+
+def _hf_token() -> str | None:
+    token = (os.getenv("HF_TOKEN") or os.getenv("HUGGINGFACEHUB_API_TOKEN") or "").strip()
+    return token or None
+
+
+def _hf_model() -> str:
+    return os.getenv("HF_IMAGE_MODEL", "black-forest-labs/FLUX.1-schnell").strip()
+
+
+def _hf_provider() -> str:
+    return os.getenv("HF_PROVIDER", "hf-inference").strip()
 
 
 def _resolve_output_dir(output_dir: str) -> Path:
@@ -41,6 +55,41 @@ def _is_mostly_black(image_path: Path, threshold: float = 8.0) -> bool:
     return mean_brightness < threshold
 
 
+def _generate_image_bytes_huggingface(
+    prompt: str,
+    negative_prompt: str,
+    width: int,
+    height: int,
+    steps: int,
+    cfg_scale: float,
+) -> bytes:
+    token = _hf_token()
+    if not token:
+        raise RuntimeError(
+            "Set HF_TOKEN (create one at https://huggingface.co/settings/tokens)."
+        )
+
+    model = _hf_model()
+    client = InferenceClient(api_key=token, provider=_hf_provider())
+    image = client.text_to_image(
+        prompt=prompt,
+        model=model,
+        negative_prompt=negative_prompt,
+        width=width,
+        height=height,
+        num_inference_steps=min(max(steps, 1), 30),
+        guidance_scale=cfg_scale,
+    )
+    buffer = BytesIO()
+    image.save(buffer, format="PNG")
+    return buffer.getvalue()
+
+
+def _save_image_bytes_as_png(image_bytes: bytes, image_path: Path) -> None:
+    with Image.open(BytesIO(image_bytes)) as img:
+        img.convert("RGB").save(image_path, format="PNG")
+
+
 def generate_character_image(character: dict, output_dir: str = "./outputs/images") -> str:
     output_path = _resolve_output_dir(output_dir)
     character_name = _sanitize_filename(str(character.get("name", "character")))
@@ -49,44 +98,28 @@ def generate_character_image(character: dict, output_dir: str = "./outputs/image
     appearance = str(character.get("appearance", "Detailed cinematic portrait"))
     reference_style = str(character.get("reference_style", "cinematic, realistic"))
     prompt = f"{appearance}, {reference_style}, highly detailed, cinematic portrait, professional lighting, 8k"
-    payload = {
-        "prompt": prompt,
-        "negative_prompt": "blurry, low quality, distorted",
-        "steps": 20,
-        "width": 512,
-        "height": 512,
-        "cfg_scale": 7,
-    }
+    negative = "blurry, low quality, distorted"
 
-    sd_api_url = os.getenv("SD_API_URL", "http://127.0.0.1:7860").rstrip("/")
-    endpoint = f"{sd_api_url}/sdapi/v1/txt2img"
+    width, height, steps, cfg = 512, 512, 20, 7.0
 
     try:
-        print(f"[image_tools] Requesting SD image for {character_name}...")
-        response = requests.post(endpoint, json=payload, timeout=120)
-        response.raise_for_status()
-        response_json: dict[str, Any] = response.json()
-        images = response_json.get("images", [])
-        if not images:
-            raise RuntimeError("Stable Diffusion response did not include any images.")
-
-        encoded_image = images[0]
-        if "," in encoded_image:
-            encoded_image = encoded_image.split(",", 1)[1]
-        image_bytes = base64.b64decode(encoded_image)
-        image_path.write_bytes(image_bytes)
+        print(f"[image_tools] Requesting Hugging Face image for {character_name}...")
+        image_bytes = _generate_image_bytes_huggingface(
+            prompt, negative, width, height, steps, cfg
+        )
+        _save_image_bytes_as_png(image_bytes, image_path)
 
         if _is_mostly_black(image_path):
             print(
-                f"[image_tools] SD returned a near-black image for {character_name}. "
+                f"[image_tools] HF returned a near-black image for {character_name}. "
                 "Replacing with readable placeholder."
             )
             _create_placeholder_image(image_path, character_name)
         else:
-            print(f"[image_tools] SD image generation succeeded for {character_name}.")
+            print(f"[image_tools] Image generation succeeded for {character_name}.")
     except Exception as exc:
         print(
-            f"[image_tools] SD generation failed for {character_name}. "
+            f"[image_tools] Hugging Face generation failed for {character_name}. "
             f"Using placeholder image. Reason: {exc}"
         )
         _create_placeholder_image(image_path, character_name)
