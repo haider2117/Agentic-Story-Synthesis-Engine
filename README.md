@@ -5,7 +5,7 @@ A multi-agent autonomous story and image generation system built with:
 - Groq LLM via LangChain
 - LangGraph StateGraph orchestration
 - ChromaDB persistent memory
-- Character images via [Runway Gen-4 Image API](https://docs.dev.runwayml.com/) (cloud; no local GPU)
+- Character images via Hugging Face Inference Providers (cloud; no local GPU)
 - Python 3.10+
 
 ## What This Project Does
@@ -69,8 +69,8 @@ The pipeline uses a typed shared state defined in state.py:
 1. Image Synthesizer Agent (agents/image_synthesizer.py)
 
 - Role: create character images
-- Calls Runway text-to-image via MCP-discovered image tool
-- Falls back to readable placeholder images if the Runway API is unavailable or misconfigured
+- Calls Hugging Face text-to-image via MCP-discovered image tool
+- Falls back to readable placeholder images if the API is unavailable or misconfigured
 
 ### MCP Registry
 
@@ -158,8 +158,12 @@ Copy-Item .env.example .env
 - GROQ_API_KEY=your_real_key
 - GROQ_MODEL=llama-3.3-70b-versatile
 - CHROMA_PERSIST_DIR=./chroma_db
-- RUNWAYML_API_SECRET=from [Runway developer portal](https://dev.runwayml.com/) (required for real character images)
-- Optional: RUNWAY_IMAGE_MODEL (default `gen4_image`), RUNWAY_IMAGE_RATIO (default `1024:1024`; must be a ratio string accepted by the Runway API for your model)
+- HF_TOKEN=from https://huggingface.co/settings/tokens (required for real character images)
+- Optional: HF_PROVIDER (default `hf-inference`)
+- Optional: HF_IMAGE_MODEL (default `black-forest-labs/FLUX.1-schnell`)
+- ELEVENLABS_API_KEY=for voice synthesis
+- FREESOUND_API_KEY=for ambience metadata/source lookup
+- PEXELS_API_KEY=for stock scene videos
 
 ## 5) Run application
 
@@ -167,8 +171,8 @@ python main.py
 
 ## Runtime Notes
 
-- Preflight checks display Groq readiness and whether `RUNWAYML_API_SECRET` is set.
-- If Runway is misconfigured or the request fails, placeholder images are generated so the pipeline does not break.
+- Preflight checks display Groq/HF/ElevenLabs/Freesound/Pexels readiness.
+- If media APIs fail, fallback artifacts are still generated so the pipeline does not break.
 - If Groq fails, fallback behavior is logged explicitly.
 
 ## End-to-End Test Plan
@@ -222,6 +226,55 @@ Generated at runtime:
 - outputs/scene_manifest.json
 - outputs/character_db.json
 - outputs/images/*.png
+- outputs/audio/*.wav
+- outputs/raw_scenes/*.mp4
+- outputs/task_graph/task_graph.json
+- outputs/logs/phase2_run.json
+
+## Phase 2: Studio Floor (Assignment 4)
+
+Phase 2 extends the flow into a multimodal audiovisual pipeline after character image generation.
+
+### Phase 2 Nodes
+
+- `scene_parser` -> builds scene task graph
+- `voice_synth` -> generates dialogue audio per scene
+- `video_gen` -> retrieves stock video per scene
+- `face_swap` -> validates identity + passthrough mapping hook
+- `lip_sync` -> muxes/alignment with fallback
+- `phase2_artifacts` -> writes task graph and run logs
+
+### Additional API Keys
+
+Add these keys in `.env`:
+
+- `ELEVENLABS_API_KEY`
+- `FREESOUND_API_KEY`
+- `PEXELS_API_KEY`
+
+Optional free-credit hooks:
+
+- `FACE_SWAP_API_KEY`
+- `LIPSYNC_API_KEY`
+
+### Phase 2 Deliverables
+
+- `outputs/raw_scenes/scene_XX.mp4` (and/or `_lipsynced.mp4`)
+- `outputs/audio/scene_XX.wav`
+- `outputs/task_graph/task_graph.json`
+- `outputs/logs/phase2_run.json`
+
+### Rubric-Aligned Test Plan (Phase 2)
+
+1. Run `python main.py`, choose auto mode, approve script.
+2. Confirm `scene_parser`, `voice_synth`, `video_gen`, `face_swap`, `lip_sync` logs appear.
+3. Verify:
+   - Audio branch artifacts in `outputs/audio`
+   - Video branch artifacts in `outputs/raw_scenes`
+   - Sync/log artifacts in `outputs/task_graph` and `outputs/logs`
+4. Fault tolerance check:
+   - Temporarily remove one key (for example `PEXELS_API_KEY`)
+   - Re-run and verify pipeline still reaches `Status: complete` with fallback files/logs.
 
 ## Memory
 

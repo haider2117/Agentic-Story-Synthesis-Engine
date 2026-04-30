@@ -29,6 +29,13 @@ def _build_state(input_mode: str, raw_input: str) -> WriterRoomState:
         "hitl_approved": False,
         "status": "processing",
         "memory_committed": False,
+        "scene_tasks": [],
+        "task_graph": {},
+        "audio_tracks": [],
+        "raw_scenes": [],
+        "frame_sequences": [],
+        "lipsynced_scenes": [],
+        "phase2_logs": [],
     }
 
 
@@ -45,6 +52,13 @@ def _preflight_checks() -> None:
             "[preflight] HF_TOKEN missing. "
             "Placeholder images will be used for characters."
         )
+
+    elevenlabs_ready = bool((os.getenv("ELEVENLABS_API_KEY") or "").strip())
+    freesound_ready = bool((os.getenv("FREESOUND_API_KEY") or "").strip())
+    pexels_ready = bool((os.getenv("PEXELS_API_KEY") or "").strip())
+    print(f"[preflight] ELEVENLABS_API_KEY configured: {'yes' if elevenlabs_ready else 'no'}")
+    print(f"[preflight] FREESOUND_API_KEY configured: {'yes' if freesound_ready else 'no'}")
+    print(f"[preflight] PEXELS_API_KEY configured: {'yes' if pexels_ready else 'no'}")
 
 
 def main() -> None:

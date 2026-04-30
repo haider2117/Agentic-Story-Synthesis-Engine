@@ -5,6 +5,15 @@ from typing import Callable
 from memory.chroma_store import commit_to_memory, query_memory
 from tools.image_tools import generate_character_image
 from tools.llm_tools import extract_characters, generate_script_segment, validate_script_structure
+from tools.phase2_tools import (
+    face_swapper,
+    get_task_graph,
+    identity_validator,
+    lip_sync_aligner,
+    query_stock_footage,
+    voice_cloning_synthesizer,
+    write_task_graph_log,
+)
 
 
 class ToolNotFoundError(KeyError):
@@ -35,6 +44,13 @@ registry.register("extract_characters", extract_characters)
 registry.register("commit_memory", commit_to_memory)
 registry.register("query_memory", query_memory)
 registry.register("generate_character_image", generate_character_image)
+registry.register("get_task_graph", get_task_graph)
+registry.register("voice_cloning_synthesizer", voice_cloning_synthesizer)
+registry.register("query_stock_footage", query_stock_footage)
+registry.register("face_swapper", face_swapper)
+registry.register("identity_validator", identity_validator)
+registry.register("lip_sync_aligner", lip_sync_aligner)
+registry.register("write_task_graph_log", write_task_graph_log)
 
 
 def discover_tool(name: str) -> Callable:

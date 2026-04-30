@@ -11,3 +11,10 @@ class WriterRoomState(TypedDict):
     hitl_approved: bool
     status: str
     memory_committed: bool
+    scene_tasks: list[dict[str, Any]]
+    task_graph: dict[str, Any]
+    audio_tracks: list[str]
+    raw_scenes: list[str]
+    frame_sequences: list[str]
+    lipsynced_scenes: list[str]
+    phase2_logs: list[dict[str, Any]]
