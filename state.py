@@ -1,4 +1,5 @@
-from typing import Any, TypedDict
+from operator import add
+from typing import Annotated, Any, TypedDict
 
 
 class WriterRoomState(TypedDict):
@@ -17,4 +18,4 @@ class WriterRoomState(TypedDict):
     raw_scenes: list[str]
     frame_sequences: list[str]
     lipsynced_scenes: list[str]
-    phase2_logs: list[dict[str, Any]]
+    phase2_logs: Annotated[list[dict[str, Any]], add]

@@ -238,11 +238,13 @@ Phase 2 extends the flow into a multimodal audiovisual pipeline after character 
 ### Phase 2 Nodes
 
 - `scene_parser` -> builds scene task graph
-- `voice_synth` -> generates dialogue audio per scene
-- `video_gen` -> retrieves stock video per scene
-- `face_swap` -> validates identity + passthrough mapping hook
-- `lip_sync` -> muxes/alignment with fallback
+- `voice_synth` -> generates dialogue audio per scene (ElevenLabs) and optional ambience layer
+- `video_gen` -> retrieves stock video per scene and extracts intermediate frame sequences
+- `face_swap` -> validates identity and performs lightweight character portrait mapping overlay
+- `lip_sync` -> aligns/muxes scene video with audio track using ffmpeg
 - `phase2_artifacts` -> writes task graph and run logs
+
+Parallel branching uses LangGraph `Send()` from `scene_parser` into both `voice_synth` and `video_gen` branches before synchronization.
 
 ### Additional API Keys
 
@@ -261,6 +263,7 @@ Optional free-credit hooks:
 
 - `outputs/raw_scenes/scene_XX.mp4` (and/or `_lipsynced.mp4`)
 - `outputs/audio/scene_XX.wav`
+- `outputs/frames/scene_XX/*` and `outputs/frames/scene_XX_lipsync/*`
 - `outputs/task_graph/task_graph.json`
 - `outputs/logs/phase2_run.json`
 

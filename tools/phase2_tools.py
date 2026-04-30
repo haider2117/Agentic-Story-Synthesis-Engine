@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import tempfile
 import shutil
 import subprocess
 import wave
@@ -10,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 import requests
+from imageio_ffmpeg import get_ffmpeg_exe
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 OUTPUTS_ROOT = PROJECT_ROOT / "outputs"
@@ -58,12 +60,77 @@ def _write_tone_wav(path: Path, seconds: float = 4.0, frequency: float = 220.0) 
 def _run_ffmpeg(args: list[str]) -> bool:
     ffmpeg_bin = shutil.which("ffmpeg")
     if not ffmpeg_bin:
+        try:
+            ffmpeg_bin = get_ffmpeg_exe()
+        except Exception:
+            ffmpeg_bin = None
+    if not ffmpeg_bin:
         return False
     try:
         subprocess.run([ffmpeg_bin, *args], check=True, capture_output=True)
         return True
     except Exception:
         return False
+
+
+def _find_character_image(scene_task: dict[str, Any], characters: list[dict[str, Any]]) -> str:
+    images_dir = OUTPUTS_ROOT / "images"
+    if not images_dir.exists():
+        return ""
+
+    known: dict[str, str] = {}
+    for character in characters:
+        name = str(character.get("name", "")).strip()
+        if not name:
+            continue
+        stem = _safe_stem(name)
+        path = images_dir / f"{stem}.png"
+        if path.exists():
+            known[name.lower()] = str(path)
+
+    for candidate in scene_task.get("characters", []):
+        key = str(candidate).strip().lower()
+        if key in known:
+            return known[key]
+    return next(iter(known.values()), "")
+
+
+def _extract_frames(video_path: Path, scene_id: str) -> str:
+    frames_dir = _ensure_dir(OUTPUTS_ROOT / "frames" / _safe_stem(scene_id))
+    pattern = frames_dir / "frame_%04d.jpg"
+    ok = _run_ffmpeg(["-y", "-i", str(video_path), "-vf", "fps=1", str(pattern)])
+    if ok:
+        return str(frames_dir)
+    return ""
+
+
+def _download_freesound_preview(query: str) -> str:
+    api_key = (os.getenv("FREESOUND_API_KEY") or "").strip()
+    if not api_key:
+        return ""
+    try:
+        params = {"query": query, "fields": "id,name,previews", "page_size": 1, "token": api_key}
+        response = requests.get("https://freesound.org/apiv2/search/text/", params=params, timeout=45)
+        response.raise_for_status()
+        data = response.json()
+        results = data.get("results", [])
+        if not results:
+            return ""
+        preview_url = (
+            results[0].get("previews", {}).get("preview-hq-mp3")
+            or results[0].get("previews", {}).get("preview-lq-mp3")
+            or ""
+        )
+        if not preview_url:
+            return ""
+        media = requests.get(preview_url, timeout=60)
+        media.raise_for_status()
+        fd, temp_path = tempfile.mkstemp(prefix="freesound_", suffix=".mp3")
+        os.close(fd)
+        Path(temp_path).write_bytes(media.content)
+        return temp_path
+    except Exception:
+        return ""
 
 
 def get_task_graph(script: dict[str, Any]) -> dict[str, Any]:
@@ -124,23 +191,55 @@ def voice_cloning_synthesizer(scene_task: dict[str, Any]) -> dict[str, Any]:
     url = f"https://api.elevenlabs.io/v1/text-to-speech/{voice_id}"
     headers = {"xi-api-key": api_key, "Content-Type": "application/json", "Accept": "audio/mpeg"}
     payload = {"text": text, "model_id": model_id}
+    ambience_query = str(scene_task.get("mood") or scene_task.get("location") or "city ambience")
+    preview_path = _download_freesound_preview(ambience_query)
     try:
         response = requests.post(url, headers=headers, json=payload, timeout=90)
         response.raise_for_status()
         mp3_path = wav_path.with_suffix(".mp3")
         mp3_path.write_bytes(response.content)
         converted = _run_ffmpeg(["-y", "-i", str(mp3_path), str(wav_path)])
+        mixed = False
+        if converted and preview_path:
+            mixed = _run_ffmpeg(
+                [
+                    "-y",
+                    "-i",
+                    str(wav_path),
+                    "-i",
+                    preview_path,
+                    "-filter_complex",
+                    "amix=inputs=2:duration=shortest:weights=1 0.25",
+                    str(wav_path),
+                ]
+            )
         if converted and wav_path.exists():
             try:
                 mp3_path.unlink()
             except Exception:
                 pass
-            return {"ok": True, "path": str(wav_path), "provider": "elevenlabs"}
+            if preview_path:
+                try:
+                    Path(preview_path).unlink(missing_ok=True)
+                except Exception:
+                    pass
+            return {
+                "ok": True,
+                "path": str(wav_path),
+                "provider": "elevenlabs",
+                "ambience_layered": mixed,
+            }
         _write_tone_wav(wav_path)
         return {"ok": False, "path": str(wav_path), "provider": "fallback", "reason": "ffmpeg unavailable for mp3->wav"}
     except Exception as exc:
         _write_tone_wav(wav_path)
         return {"ok": False, "path": str(wav_path), "provider": "fallback", "reason": str(exc)}
+    finally:
+        if preview_path:
+            try:
+                Path(preview_path).unlink(missing_ok=True)
+            except Exception:
+                pass
 
 
 def query_stock_footage(scene_task: dict[str, Any]) -> dict[str, Any]:
@@ -174,7 +273,8 @@ def query_stock_footage(scene_task: dict[str, Any]) -> dict[str, Any]:
         media_response = requests.get(str(download_url), timeout=120)
         media_response.raise_for_status()
         mp4_path.write_bytes(media_response.content)
-        return {"ok": True, "path": str(mp4_path), "provider": "pexels"}
+        frames_dir = _extract_frames(mp4_path, scene_id)
+        return {"ok": True, "path": str(mp4_path), "provider": "pexels", "frames_dir": frames_dir}
     except Exception as exc:
         mp4_path.write_bytes(b"")
         return {"ok": False, "path": str(mp4_path), "provider": "fallback", "reason": str(exc)}
@@ -188,8 +288,43 @@ def identity_validator(scene_task: dict[str, Any], characters: list[dict[str, An
 
 
 def face_swapper(scene_task: dict[str, Any], video_path: str, characters: list[dict[str, Any]]) -> dict[str, Any]:
-    # API-first hook point. For free-tier safety this is passthrough unless a provider is configured.
+    # Lightweight visual identity mapping: overlay primary character portrait.
     validation = identity_validator(scene_task, characters)
+    video_file = Path(video_path)
+    if not video_file.exists() or video_file.stat().st_size == 0:
+        return {
+            "ok": False,
+            "path": video_path,
+            "provider": "passthrough",
+            "validation": validation,
+            "reason": "missing video input",
+        }
+
+    image_path = _find_character_image(scene_task, characters)
+    if image_path:
+        out_path = video_file.with_name(video_file.stem + "_facemapped.mp4")
+        ok = _run_ffmpeg(
+            [
+                "-y",
+                "-i",
+                str(video_file),
+                "-i",
+                image_path,
+                "-filter_complex",
+                "[1:v]scale=220:-1[ov];[0:v][ov]overlay=W-w-20:20",
+                "-c:a",
+                "copy",
+                str(out_path),
+            ]
+        )
+        if ok and out_path.exists():
+            return {
+                "ok": validation.get("ok", False),
+                "path": str(out_path),
+                "provider": "overlay_mapper",
+                "validation": validation,
+            }
+
     return {
         "ok": validation.get("ok", False),
         "path": video_path,
@@ -216,6 +351,10 @@ def lip_sync_aligner(scene_task: dict[str, Any], video_path: str, audio_path: st
                 str(video_file),
                 "-i",
                 str(audio_file),
+                "-map",
+                "0:v:0",
+                "-map",
+                "1:a:0",
                 "-c:v",
                 "copy",
                 "-c:a",
@@ -225,7 +364,8 @@ def lip_sync_aligner(scene_task: dict[str, Any], video_path: str, audio_path: st
             ]
         )
         if ok and out_path.exists():
-            return {"ok": True, "path": str(out_path), "provider": "ffmpeg_mux"}
+            frames_dir = _extract_frames(out_path, f"{scene_id}_lipsync")
+            return {"ok": True, "path": str(out_path), "provider": "ffmpeg_mux", "frames_dir": frames_dir}
 
     # Fallback: if original video exists copy it, else create empty MP4 artifact.
     if has_video:

@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from langgraph.constants import Send
 from langgraph.graph import END, StateGraph
 
 from agents.character_designer import character_designer_node
@@ -68,7 +69,7 @@ def phase2_artifacts_node(state: WriterRoomState) -> dict[str, Any]:
             indent=2,
         )
     print("[phase2] Artifacts saved to outputs/logs and outputs/task_graph")
-    return {"status": "phase2_artifacts_written"}
+    return {}
 
 
 def _route_mode(state: WriterRoomState) -> str:
@@ -81,6 +82,10 @@ def _route_validator(state: WriterRoomState) -> str:
 
 def _route_hitl(state: WriterRoomState) -> str:
     return "approved" if state.get("hitl_approved") else "rejected"
+
+
+def _route_scene_branches(state: WriterRoomState) -> list[Send]:
+    return [Send("voice_synth", state), Send("video_gen", state)]
 
 
 graph = StateGraph(WriterRoomState)
@@ -127,8 +132,8 @@ graph.add_conditional_edges(
 )
 graph.add_edge("character_designer", "image_synthesizer")
 graph.add_edge("image_synthesizer", "scene_parser")
-graph.add_edge("scene_parser", "voice_synth")
-graph.add_edge("voice_synth", "video_gen")
+graph.add_conditional_edges("scene_parser", _route_scene_branches)
+graph.add_edge("voice_synth", "face_swap")
 graph.add_edge("video_gen", "face_swap")
 graph.add_edge("face_swap", "lip_sync")
 graph.add_edge("lip_sync", "phase2_artifacts")

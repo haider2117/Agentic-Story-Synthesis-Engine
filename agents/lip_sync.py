@@ -12,7 +12,7 @@ def lip_sync_node(state: WriterRoomState) -> dict[str, Any]:
     commit_memory = discover_tool("commit_memory")
 
     synced: list[str] = []
-    logs: list[dict[str, Any]] = list(state.get("phase2_logs", []))
+    logs: list[dict[str, Any]] = []
     tasks = list(state.get("scene_tasks", []))
     videos = list(state.get("raw_scenes", []))
     audios = list(state.get("audio_tracks", []))
@@ -25,4 +25,4 @@ def lip_sync_node(state: WriterRoomState) -> dict[str, Any]:
         logs.append({"stage": "lip_sync", "scene_id": task.get("scene_id"), **result})
         commit_memory("phase2", f"{task.get('scene_id')}_lipsync", str(result), {"stage": "lip_sync"})
 
-    return {"lipsynced_scenes": synced, "phase2_logs": logs, "status": "lipsynced"}
+    return {"lipsynced_scenes": synced, "phase2_logs": logs}

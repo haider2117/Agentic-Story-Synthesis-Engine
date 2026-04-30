@@ -13,13 +13,13 @@ def video_gen_node(state: WriterRoomState) -> dict[str, Any]:
 
     raw_scenes: list[str] = []
     frame_sequences: list[str] = []
-    logs: list[dict[str, Any]] = list(state.get("phase2_logs", []))
+    logs: list[dict[str, Any]] = []
     for task in state.get("scene_tasks", []):
         result = query_stock_footage(task)
         path = str(result.get("path", ""))
         if path:
             raw_scenes.append(path)
-        frame_sequences.append("")  # reserved for future extracted frame directories
+        frame_sequences.append(str(result.get("frames_dir", "")))
         logs.append({"stage": "video_gen", "scene_id": task.get("scene_id"), **result})
         commit_memory("phase2", f"{task.get('scene_id')}_video", str(result), {"stage": "video_gen"})
 
@@ -27,5 +27,4 @@ def video_gen_node(state: WriterRoomState) -> dict[str, Any]:
         "raw_scenes": raw_scenes,
         "frame_sequences": frame_sequences,
         "phase2_logs": logs,
-        "status": "video_generated",
     }

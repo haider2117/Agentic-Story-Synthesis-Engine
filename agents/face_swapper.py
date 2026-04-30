@@ -12,7 +12,7 @@ def face_swap_node(state: WriterRoomState) -> dict[str, Any]:
     commit_memory = discover_tool("commit_memory")
 
     remapped_scenes: list[str] = []
-    logs: list[dict[str, Any]] = list(state.get("phase2_logs", []))
+    logs: list[dict[str, Any]] = []
     tasks = list(state.get("scene_tasks", []))
     scene_paths = list(state.get("raw_scenes", []))
     for idx, task in enumerate(tasks):
@@ -23,4 +23,4 @@ def face_swap_node(state: WriterRoomState) -> dict[str, Any]:
         logs.append({"stage": "face_swap", "scene_id": task.get("scene_id"), **result})
         commit_memory("phase2", f"{task.get('scene_id')}_face", str(result), {"stage": "face_swap"})
 
-    return {"raw_scenes": remapped_scenes, "phase2_logs": logs, "status": "face_swapped"}
+    return {"raw_scenes": remapped_scenes, "phase2_logs": logs}
